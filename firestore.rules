@@ -46,7 +46,7 @@ service cloud.firestore {
       function nickOk(d) { return !('nick' in d) || (d.nick is string && d.nick.size() <= 20); }
       function importoOk(v) { return v is int && v > 0 && v <= 50000; }
       function qtaOk(v) { return v is int && v >= 1 && v <= 30; }
-      // Tetto per singola operazione di regalo / conversione in crediti: 20,00 EUR (2000 centesimi).
+      // Tetto per singola operazione di regalo: 20,00 EUR (2000 centesimi).
       // Deve coincidere con MAX_REGALO in index.html.
       function creditiTettoOk(v) { return v is int && v >= 100 && v <= 2000 && v % 100 == 0; }
 
@@ -160,14 +160,6 @@ service cloud.firestore {
               && !('stato' in d)
               && (!('msg' in d) || (d.msg is string && d.msg.size() <= 80))
               && (!('trasf' in d) || d.trasf == true))
-          // conversione dei Punti Pulizia in crediti (in euro interi, al tasso del gruppo); il saldo punti lo controlla l'app.
-          // Stesso tetto per singola operazione di 20,00 EUR
-          || (d.tipo == 'conversione' && creditiTettoOk(d.importo)
-              && d.punti == d.importo / 100 * gruppo().get('puntiPerCredito', 3))
-          // riscatto dei Punti Caffe' in crediti (in euro interi, al tasso del gruppo: default 30 punti per 1 credito); il saldo punti lo controlla l'app.
-          // Stesso tetto per singola operazione di 20,00 EUR
-          || (d.tipo == 'conversione_caffe' && creditiTettoOk(d.importo)
-              && d.punti == d.importo / 100 * gruppo().get('puntiCaffePerCredito', 30))
         ));
       }
 
@@ -178,7 +170,7 @@ service cloud.firestore {
           .concat(can('soci') ? ['quotaAnnua'] : [])
           .concat(can('cassa') ? ['revolutAttivo'] : [])
           .concat(can('compiti') ? ['compiti', 'resaKg', 'scalaDa', 'puntiPulizia', 'ptCaffe', 'ptSnack', 'ptSpesa', 'ptBenFatto', 'sogliaPunti', 'creditiSoglia',
-              'ptSnackEuro', 'ptSpesaEuro', 'ptSpesaMax', 'podioOn', 'podio1', 'podio2', 'podio3', 'bfN', 'bfPeriodo', 'puntiPerCredito', 'puntiCaffePerCredito',
+              'ptSnackEuro', 'ptSpesaEuro', 'ptSpesaMax', 'ptRicEuro', 'ptRicMax', 'podioOn', 'podio1', 'podio2', 'podio3', 'bfN', 'bfPeriodo', 'puntiPerCredito', 'puntiCaffePerCredito',
               'ptOn', 'ptCaffeOn', 'ptBfOn', 'sfide'] : []);
       }
 
@@ -207,6 +199,8 @@ service cloud.firestore {
         && request.resource.data.get('ptSnackEuro', 10) is number && request.resource.data.get('ptSnackEuro', 10) >= 0 && request.resource.data.get('ptSnackEuro', 10) <= 100
         && request.resource.data.get('ptSpesaEuro', 10) is number && request.resource.data.get('ptSpesaEuro', 10) >= 0 && request.resource.data.get('ptSpesaEuro', 10) <= 100
         && request.resource.data.get('ptSpesaMax', 500) is int && request.resource.data.get('ptSpesaMax', 500) >= 0 && request.resource.data.get('ptSpesaMax', 500) <= 1000
+        && request.resource.data.get('ptRicEuro', 1) is number && request.resource.data.get('ptRicEuro', 1) >= 0 && request.resource.data.get('ptRicEuro', 1) <= 100
+        && request.resource.data.get('ptRicMax', 100) is int && request.resource.data.get('ptRicMax', 100) >= 0 && request.resource.data.get('ptRicMax', 100) <= 1000
         && request.resource.data.get('podioOn', false) is bool
         && request.resource.data.get('podio1', 50) is int && request.resource.data.get('podio1', 50) >= 0 && request.resource.data.get('podio1', 50) <= 1000
         && request.resource.data.get('podio2', 30) is int && request.resource.data.get('podio2', 30) >= 0 && request.resource.data.get('podio2', 30) <= 1000
