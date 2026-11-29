@@ -144,9 +144,13 @@ service cloud.firestore {
               && d.msg is string && d.msg.size() >= 2 && d.msg.size() <= 80
               && d.pt == (attivo('ptBfOn') ? gruppo().get('ptBenFatto', 2) : 0)
               && !('stato' in d) && !('importo' in d))
-          // riscatto della tessera fedeltà: soglia di punti -> crediti, secondo la configurazione del gruppo (il saldo punti lo controlla l'app)
-          || (d.tipo == 'riscatto_punti' && d.punti == gruppo().get('sogliaPunti', 500)
-              && d.importo == gruppo().get('creditiSoglia', 5) * 100
+          // premio del podio settimanale: lo riscatta il collega stesso, una sola volta per settimana (ID fisso, quindi create-only);
+          // l'importo non può superare quello impostato dal Creatore per la posizione (premiPodio = lista di 3 importi in centesimi); nelle settimane di poco incasso l'app lo riduce
+          || (d.tipo == 'premio_podio' && d.pos in [1, 2, 3]
+              && d.sett is string && d.sett.size() == 10
+              && id == 'pp_' + d.sett + '_' + d.mid
+              && d.importo is int && d.importo > 0 && d.importo <= 50000
+              && d.importo <= gruppo().get('premiPodio', [0, 0, 0])[d.pos - 1]
               && !('stato' in d))
           // regalo di crediti a un collega: immediato, senza conferma; il saldo del mittente lo controlla l'app.
           // Tetto per singolo regalo: 20,00 EUR (vedi creditiTettoOk)
@@ -598,9 +602,9 @@ service cloud.firestore {
             // l'admin che paga un riscatto puo' scegliere da quale cassa escono i soldi
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['metodo'])
                 || (resource.data.tipo == 'riscatto' && request.resource.data.metodo in ['contanti', 'revolut']))
-            // punti della spesa congelati alla convalida
+            // punti di spese e ricariche congelati alla convalida
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pt'])
-                || (resource.data.tipo == 'spesa' && request.resource.data.stato == 'confermata'
+                || (resource.data.tipo in ['spesa', 'ricarica'] && request.resource.data.stato == 'confermata'
                     && request.resource.data.pt is int && request.resource.data.pt >= 0 && request.resource.data.pt <= 1000)))
           // il destinatario di uno scambio di crediti lo accetta o lo rifiuta
           || (resource.data.get('conf', resource.data.get('dest', '')) == myMid() && resource.data.tipo == 'scambio' && resource.data.stato == 'attesa'
