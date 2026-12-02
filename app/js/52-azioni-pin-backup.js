@@ -103,34 +103,38 @@ A['rec-scollega'] = ds => {
 /* Modifica saldo / punti: un'unica finestra (Euro € oppure Punti pt) al posto di Accredita, Rettifica e Modifica punti */
 A['saldo-punti'] = ds => {
   const m = membro(ds.id); if(!m || !can('soci')) return;
-  openSheet(`<h3>${ic('edit')} Modifica saldo / punti ${infoBtn(`Corregge il saldo (€) o i punti (pt) di un collega senza toccare la cassa: omaggi, premi, errori, saldo iniziale. Usa il meno per togliere, oppure scegli «Nuovo saldo» e scrivi il saldo finale: l'app registra la differenza.`)}</h3>
+  openSheet(`<h3>${ic('edit')} Modifica saldo / punti ${infoBtn(`Corregge il saldo (€) o i punti (pt) di un collega senza toccare la cassa: omaggi, premi, errori, saldo iniziale. Per togliere scegli «− Togli», oppure scegli «Nuovo saldo» e scrivi il saldo finale: l'app registra la differenza.`)}</h3>
     <p class="sub"><b>${esc(nomeM(m.id))}</b> · saldo <b class="mono ${saldo(m.id) < 0 ? 'red' : 'green'}">${eurS(saldo(m.id))}</b> · ⭐ ${ptDisp(derived(), m.id)} pt</p>
     <label class="f"><span>Cosa modifichi</span>${segOpts('sp-k', [['euro','€ Euro'],['pt','⭐ Punti']], 'euro')}</label>
     <label class="f"><span>Tipo di punti (solo se Punti)</span>${segOpts('sp-t', [['pulizia','🎯 Compiti'],['caffe','☕🍫 Consumi']], 'pulizia')}</label>
     <label class="f"><span>Come inserisci il saldo (solo se Euro)</span>${segOpts('sp-m', [['var','± Variazione'],['nuovo','🎯 Nuovo saldo']], 'var')}</label>
-    <label class="f"><span>Importo (Variazione: + aggiunge, − toglie · Nuovo saldo: il saldo finale)</span><input class="in mono" id="sp-imp" inputmode="decimal" placeholder="es. 5,00 oppure -2" autofocus></label>
+    <label class="f"><span>Segno (la tastiera del telefono non ha il meno)</span>${segOpts('sp-s', [['+','＋ Aggiungi'],['-','− Togli']], '+')}</label>
+    <label class="f"><span>Importo (Variazione: + aggiunge, − toglie · Nuovo saldo: il saldo finale)</span><input class="in mono" id="sp-imp" inputmode="decimal" placeholder="es. 5,00" autofocus></label>
     <label class="f"><span>Causale</span><input class="in" id="sp-caus" maxlength="80" placeholder="es. omaggio, correzione, saldo dal vecchio quaderno"></label>
     <button class="btn amber block big" id="btn-sp-ok" data-act="conferma-saldo-punti" data-id="${m.id}">Registra</button>`);
 };
 A['conferma-saldo-punti'] = ds => {
   if(!can('soci') || !membro(ds.id)) return;
   const mid = ds.id, caus = val('sp-caus').slice(0, 80);
+  /* il tastierino numerico dei telefoni non ha il meno: il segno si sceglie con «Aggiungi / Togli» (un meno scritto a mano vale comunque) */
+  const togli = radio('sp-s') === '-', impTxt = String(val('sp-imp')).replace(/[−–—]/g, '-');
+  const segno = x => togli ? -Math.abs(x) : x;
   if(radio('sp-k') === 'pt'){
-    const n = parseInt(String(val('sp-imp')).replace('−', '-'), 10);
+    const n0 = parseInt(impTxt, 10), n = Number.isFinite(n0) ? segno(n0) : NaN;
     if(!n || Math.abs(n) > 1000) return toast('Variazione non valida', 'err');
     addMov({tipo:'punti_adj', mid, kind: radio('sp-t') === 'caffe' ? 'caffe' : 'pulizia', punti: n, causale: caus.slice(0, 60)});
     closeSheet(); return toast('Punti aggiornati');
   }
   if(radio('sp-m') === 'nuovo'){
     // nuovo saldo: si registra la sola differenza rispetto al saldo di adesso (stessa rettifica di sempre, nessun effetto sulla cassa)
-    const nuovo = parseEuro(val('sp-imp'));
+    const nuovo = segno(parseEuro(impTxt));
     if(!Number.isFinite(nuovo) || Math.abs(nuovo) > 500000) return toast('Saldo non valido', 'err');
     const diff = nuovo - saldo(mid);
     if(diff === 0){ closeSheet(); return toast('Il saldo è già ' + eurS(nuovo)); }
     addMov({tipo:'rettifica', mid, importo: diff, causale: caus || ('Saldo impostato a ' + eurS(nuovo))});
     closeSheet(); return toast('Saldo impostato a ' + eurS(nuovo));
   }
-  const imp = parseEuro(val('sp-imp'));
+  const imp = segno(parseEuro(impTxt));
   if(!imp || Math.abs(imp) > 500000) return toast('Importo non valido', 'err');
   addMov({tipo:'rettifica', mid, importo: imp, causale: caus});
   closeSheet(); toast('Saldo aggiornato');
